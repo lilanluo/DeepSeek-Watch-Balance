@@ -6,6 +6,8 @@
 
 ![首页](preview.png)
 
+![主页 · 设置 · 个人中心](screens.png)
+
 - 包名：`com.dswatch.balance`
 - 版本：1.2（versionCode 3）
 - 最低系统：Android 8.0（API 26）

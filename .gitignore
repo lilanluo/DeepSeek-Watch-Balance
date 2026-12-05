@@ -19,3 +19,4 @@ Thumbs.db
 # 临时调试文件与设计草稿
 .tmp/
 icon_candidates/
+.shots/
