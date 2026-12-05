@@ -1,0 +1,1395 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>DeepSeek 余额</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { width:100%; height:100%; background:#000; overflow:hidden;
+    -webkit-user-select:none; user-select:none; }
+  body { font-family:-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif; }
+
+  #stage { position:absolute; left:0; top:0; width:372px; height:430px;
+    transform-origin:0 0; background:#000; color:#F2F2F7; overflow:hidden; }
+
+  .view { position:absolute; left:0; top:0; width:372px; height:430px;
+    display:none; flex-direction:column; padding:16px 15px 0; }
+  .view.on { display:flex;
+    -webkit-animation:viewin 180ms ease; animation:viewin 180ms ease; }
+  @-webkit-keyframes viewin { from { opacity:0; -webkit-transform:translateY(10px); }
+    to { opacity:1; -webkit-transform:translateY(0); } }
+  @keyframes viewin { from { opacity:0; transform:translateY(10px); }
+    to { opacity:1; transform:translateY(0); } }
+  .spacer { flex:1; }
+
+  /* 顶部 */
+  .header { display:flex; align-items:center; height:50px; flex:none; }
+  /* 主页顶部黑色区域比默认高 2px（整体高度由 .view 固定，底部 tabbar/进度条位置不变） */
+  #v-home .header { height:52px; }
+  /* 头像/用户名整体上移 2px（不影响下方排版） */
+  #v-home .header .hl, #v-home .header .hr { position:relative; top:-2px; }
+  .hl { display:flex; align-items:center; flex:1; min-width:0; }
+  .avatar { position:relative; width:52px; height:52px; border-radius:50%; flex:none;
+    background:linear-gradient(135deg,#33333A,#17171A); border:1px solid #34343B;
+    display:flex; align-items:center; justify-content:center;
+    font-size:18px; color:#E9E9EF; font-weight:600; overflow:hidden; }
+  .avimg { position:absolute; left:0; top:0; width:100%; height:100%;
+    object-fit:cover; border-radius:50%; display:none; }
+  .avimg.on { display:block; }
+  .name { margin-left:18px; font-size:26px; color:#EFEFF4; font-weight:600; letter-spacing:.2px;
+    flex:1; min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .hr { display:flex; align-items:center; flex:none; }
+  .ago { font-size:24px; color:#6E6E77; }
+  .ago.live { color:#22C55E; }
+  .refresh { position:relative; top:1px; width:27px; height:27px; display:block; margin-left:18px; margin-right:-4px; }
+  .refresh.spin { -webkit-animation:spin 900ms linear infinite; }
+  @-webkit-keyframes spin { from{-webkit-transform:rotate(0)} to{-webkit-transform:rotate(360deg)} }
+
+  /* 滚动区 */
+  .scroll { flex:1; overflow-y:auto; overflow-x:hidden; -webkit-overflow-scrolling:touch; }
+  .scroll::-webkit-scrollbar { width:0; height:0; }
+
+  .cols { display:flex; margin-top:10px; justify-content:space-between; align-items:flex-start; }
+  .cols .cl, .cols .cr { flex:none; }
+  .cols .cr { text-align:right; }
+  .cols .cr .label { justify-content:flex-end; }
+  .cols .blk2 { margin-top:14px; }
+  .label { font-size:20px; color:#75757E; letter-spacing:.2px;
+    display:flex; align-items:center; }
+  .tag { font-style:normal; font-size:20px; line-height:1; color:#8A8A94;
+    border:2px solid #2E2E38; border-radius:7px; padding:1px 6px 3px 6px; margin-left:8px;
+    display:inline-flex; align-items:center; justify-content:center; }
+  .amount { display:flex; align-items:baseline; margin-top:4px; }
+  .amount.end { justify-content:flex-end; }
+  .cur { font-size:22px; color:#9A9AA4; margin-right:6px; font-weight:500; }
+  .num { font-size:52px; color:#F7F7FA; font-weight:600; letter-spacing:-.4px; line-height:1; }
+  .num-sm { font-size:38px; color:#F7F7FA; font-weight:600; letter-spacing:-.4px; line-height:1; }
+  /* 金额的单位缩写（K/M/B）和 Tokens 的单位同样小一号 */
+  .num .mu, .num-sm .mu { font-size:22px; color:#9A9AA4; margin-left:3px; font-weight:500; letter-spacing:0; }
+
+
+  .tokval { display:flex; align-items:baseline; margin-top:4px; }
+  .tokval .n { font-size:38px; color:#F7F7FA; font-weight:600; line-height:1; letter-spacing:-.4px; }
+  .tokval .u { font-size:22px; color:#9A9AA4; margin-left:3px; font-weight:500; }
+  .toksub { margin-top:14px; }
+  .tokgrid { display:flex; flex-direction:column; }
+  .tokgrid .trow { display:flex; }
+  .tokgrid .trow span { flex:1; }
+  .tokgrid .trow span { text-align:left; }
+  .tokgrid .thead span { font-size:20px; color:#75757E; letter-spacing:.2px; }
+  .tokgrid .tdata span { font-size:20px; color:#9A9AA4; margin-top:3px; letter-spacing:.2px; }
+  .tokline { font-size:20px; color:#75757E; letter-spacing:.1px;
+    white-space:nowrap; overflow:hidden; }
+
+  .setsec { margin-top:78px; border-top:2px solid #2E2E38; padding-bottom:10px; }
+  .setttl { font-size:20px; color:#7C7C86; letter-spacing:.5px;
+    height:66px; display:flex; align-items:center; }
+  .setrow { display:flex; align-items:center; justify-content:space-between; height:66px;
+    border-top:2px solid #2E2E38; }
+  .setrow .t { font-size:23px; color:#DCDCE4; }
+  .setrow .d { font-size:20px; color:#6A6A73; margin-top:3px; }
+  .metarow { display:flex; align-items:center; justify-content:space-between; height:66px;
+    border-top:2px solid #2E2E38; }
+  .metarow span:first-child { font-size:20px; color:#6E6E77; }
+  .metarow span:last-child { font-size:20px; color:#DCDCE4; }
+
+  .sw { width:58px; height:32px; border-radius:16px; background:#22C55E; position:relative; flex:none;
+    transition:background 150ms; }
+  .sw::after { content:""; position:absolute; right:3px; top:3px; width:26px; height:26px;
+    border-radius:50%; background:#F2F2F5; transition:right 150ms; }
+  .sw.off { background:#2A2A31; }
+  .sw.off::after { right:29px; background:#8A8A92; }
+
+  /* 底部 */
+  .tabbar { height:64px; border-radius:18px; background:#0D0D0F; border:2px solid #2A2A34;
+    display:flex; align-items:center; padding:0 16px; flex:none;
+    transition:background 120ms ease; }
+  .tabbar:active { background:#1A1A1F; }
+  .tabbar .l { display:flex; align-items:center; min-width:0; overflow:hidden; }
+  .tabtxt { font-size:23px; color:#E2E2E8; font-weight:500; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+  .tabcnt { font-size:23px; color:#9A9AA4; white-space:nowrap;
+    margin-left:auto; margin-right:9px; }
+
+  .progress { padding:13px 15px 18px; flex:none; }
+  .track { height:10px; border-radius:5px; background:#1E1E24; position:relative; overflow:hidden; }
+  .fill { display:block; height:100%; width:0%; border-radius:5px; background:#22C55E;
+    transition:width 620ms cubic-bezier(.22,.8,.24,1), background 240ms; }
+  .tick { position:absolute; left:50%; top:0; width:1px; height:100%; background:#2C2C33; }
+
+  /* 登录 */
+  .empty { display:flex; flex-direction:column; align-items:center; }
+  .eicon { width:88px; height:88px; border-radius:50%; background:#121215; border:1px solid #26262C;
+    display:flex; align-items:center; justify-content:center; }
+  .etitle { font-size:50px; color:#E9E9EF; font-weight:600; margin-top:16px; }
+  .edesc { font-size:24px; color:#6E6E77; margin-top:10px; line-height:1.5; text-align:center; }
+
+  /* 按钮 */
+  .btn { width:100%; height:72px; border-radius:18px; display:flex; align-items:center;
+    justify-content:center; font-size:21px; font-weight:600; flex:none; border:0; outline:none; }
+  /* 手表 ROM 会给获得焦点的按钮画一圈金色描边，点一下就很突兀 */
+  button:focus, button:focus-visible, button:active,
+  .btn:active, .qcancel:focus, .qcancel:focus-visible, .qcancel:active { outline:none !important; }
+  .btn.green { background:#00A86B; color:#06170F; }
+  .btn.danger { background:#3A1416; box-shadow:inset 0 0 0 1px #5E2024; color:#FF5140; }
+  #v-profile .btn.danger { font-size:26px; }
+  #v-login .btn.green { font-size:26px; }
+
+  /* 个人页 */
+  .pblock { display:flex; flex-direction:column; align-items:center; margin-top:26px; }
+  .bigavatar { position:relative; width:104px; height:104px; border-radius:50%;
+    background:linear-gradient(135deg,#3A3A42,#191A1D); border:1px solid #3A3A43;
+    display:flex; align-items:center; justify-content:center;
+    font-size:46px; color:#EFEFF5; font-weight:600; overflow:hidden; }
+  .pname { font-size:50px; color:#F4F4F8; font-weight:600; margin-top:16px;
+    max-width:300px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+  .psub { font-size:24px; color:#6A6A73; margin-top:8px; }
+  .back { width:26px; height:26px; border-radius:50%; background:#141418; border:1px solid #26262C;
+    display:flex; align-items:center; justify-content:center; flex:none; }
+  .htitle { font-size:30px; color:#E8E8EF; font-weight:500; }
+  /* 主页「账号」+ 箭头合成一整块点击热区，中间不留空；负 margin 抵消占高，不撑破余额行 */
+  .rngbtn { display:inline-flex; align-items:center; flex:none; height:44px;
+    margin-left:8px; margin-top:-12px; margin-bottom:-12px;
+    -webkit-tap-highlight-color:transparent; }
+  .rngbtn .tag { margin-left:0; }
+  .rngarrow { width:44px; height:44px; flex:none; display:flex; align-items:center;
+    justify-content:center; margin-left:-6px; }
+  .rngbtn:active .tag, .rngbtn:active .rngarrow { opacity:.55; }
+
+  /* 面板 */
+  .scrim { position:absolute; left:0; top:0; width:372px; height:430px; z-index:5;
+    background:rgba(0,0,0,.6); opacity:0; visibility:hidden;
+    transition:opacity 200ms ease, visibility 0s linear 200ms; }
+  .scrim.on { opacity:1; visibility:visible; transition:opacity 200ms ease, visibility 0s; }
+  /* 弹窗时遮罩要盖住 API 面板，提到面板之上、弹窗之下 */
+  .scrim.over-sheet { z-index:15; }
+  .bar-hidden .tabbar, .bar-hidden .progress { opacity:0; transition:opacity 160ms ease; }
+
+  /* 铺满整屏，四周留 16px，避开屏幕圆角；靠 transform 滑入，手表上不会掉帧 */
+  .sheet { position:absolute; left:16px; top:16px; width:340px; height:398px; z-index:10;
+    background:#101014; border:2px solid #2C2C34; border-radius:26px; overflow:hidden;
+    display:flex; flex-direction:column; visibility:hidden;
+    -webkit-transform:translateY(112%); transform:translateY(112%);
+    -webkit-transition:-webkit-transform 240ms cubic-bezier(.22,.8,.24,1), visibility 0s linear 240ms;
+    transition:transform 240ms cubic-bezier(.22,.8,.24,1), visibility 0s linear 240ms; }
+  .sheet.on { visibility:visible;
+    -webkit-transform:translateY(0); transform:translateY(0);
+    -webkit-transition:-webkit-transform 240ms cubic-bezier(.22,.8,.24,1), visibility 0s;
+    transition:transform 240ms cubic-bezier(.22,.8,.24,1), visibility 0s; }
+  .phead { height:50px; display:flex; align-items:center; padding:0 16px;
+    border-bottom:1px solid #1B1B20; flex:none; }
+  .ptitle { font-size:20px; color:#8E8E99; }
+  .phint { font-size:15px; color:#55555E; margin-left:auto; margin-right:10px; }
+  .close { font-style:normal; font-size:23px; color:#7A7A84; line-height:1; padding:2px 6px; }
+  .sbody { flex:1; overflow-y:auto; -webkit-overflow-scrolling:touch; }
+  .sbody::-webkit-scrollbar { width:0; height:0; }
+
+  .row { height:86px; display:flex; align-items:center; justify-content:space-between;
+    padding:0 14px; border-bottom:2px solid #16161A; transition:background 120ms ease; }
+  .row:active { background:#17171C; }
+  .row .rl { display:flex; flex-direction:column; align-items:flex-start;
+    overflow:hidden; flex:1; min-width:0; }
+  .row .rtop { display:flex; align-items:center; max-width:100%; }
+  .row .rtop .badge { margin-left:8px; }
+  .row .rn { font-size:26px; color:#CFCFD8; white-space:nowrap;
+    overflow:hidden; text-overflow:ellipsis; }
+  .row.sel .rn { color:#F6F6FA; font-weight:600; }
+  .row .sub { font-size:20px; color:#5B5B63; margin-top:4px; }
+  .chk { width:26px; height:26px; flex:none; display:flex; align-items:center; justify-content:center;
+    margin-right:10px; }
+  .chk svg { width:100%; height:100%; display:block; }
+  .unchk { width:26px; height:26px; border-radius:50%; border:1.5px solid #2E2E36; flex:none;
+    display:block; margin-right:10px; }
+  .badge { font-style:normal; font-size:20px; color:#D8A93A; border:2px solid #4A3D1C;
+    background:#1E1808; border-radius:8px; padding:2px 8px; line-height:1;
+    display:inline-flex; align-items:center; justify-content:center; flex:none; }
+  .amt { display:flex; flex-direction:column; align-items:flex-end; flex:none; margin-left:10px; }
+  .ah { font-size:20px; color:#5B5B63; }
+  .av { font-size:25px; color:#9C9CA5; }
+  .row.sel .av { color:#F6F6FA; font-weight:600; }
+
+  /* 弹窗 */
+  .modal { position:absolute; left:36px; top:50%; width:300px; z-index:20;
+    background:#17171B; border:1px solid #30303A; border-radius:22px; padding:22px 14px 16px;
+    opacity:0; visibility:hidden;
+    -webkit-transform:translateY(-50%) scale(.94); transform:translateY(-50%) scale(.94);
+    -webkit-transition:opacity 160ms ease, -webkit-transform 160ms ease, visibility 0s linear 160ms;
+    transition:opacity 160ms ease, transform 160ms ease, visibility 0s linear 160ms; }
+  .modal.on { opacity:1; visibility:visible;
+    -webkit-transform:translateY(-50%) scale(1); transform:translateY(-50%) scale(1);
+    -webkit-transition:opacity 160ms ease, -webkit-transform 160ms ease, visibility 0s;
+    transition:opacity 160ms ease, transform 160ms ease, visibility 0s; }
+  .mtag { font-size:22px; color:#9A9AA4; text-align:center; letter-spacing:.4px;
+    margin-bottom:10px; }
+  .mtitle { font-size:26px; color:#F4F4F8; font-weight:700; text-align:center; line-height:1.3; }
+  .mtext { font-size:20px; color:#9A9AA4; line-height:1.55; text-align:center; margin-top:14px; }
+  .mtext b { color:#FF5140; font-weight:600; }
+  .btns { display:flex; flex-direction:column; margin-top:26px; }
+  .btns .btn { height:56px; border-radius:15px; font-size:26px; }
+  .btns > * + * { margin-top:16px; }
+
+  /* toast */
+  .toast { position:absolute; left:50%; top:50%; height:46px; padding:0 18px; border-radius:23px;
+    background:#1A1A1E; border:2px solid #2E2E36; display:flex; align-items:center; white-space:nowrap;
+    opacity:0; visibility:hidden;
+    -webkit-transform:translate(-50%,-50%) scale(.96); transform:translate(-50%,-50%) scale(.96);
+    -webkit-transition:opacity 140ms ease, -webkit-transform 140ms ease, visibility 0s linear 140ms;
+    transition:opacity 140ms ease, transform 140ms ease, visibility 0s linear 140ms; }
+  .toast.on { opacity:1; visibility:visible;
+    -webkit-transform:translate(-50%,-50%) scale(1); transform:translate(-50%,-50%) scale(1);
+    -webkit-transition:opacity 140ms ease, -webkit-transform 140ms ease, visibility 0s;
+    transition:opacity 140ms ease, transform 140ms ease, visibility 0s; }
+  .toast span { font-size:26px; color:#D2D2DA; }
+
+  /* 扫码登录卡：电脑版登录页里抓出来的二维码，直接铺在主页上 */
+  .qrcard { position:absolute; left:50%; top:50%; width:340px;
+    background:#101014; border:1px solid #2C2C34; border-radius:24px;
+    padding:14px; display:flex; flex-direction:column; align-items:center;
+    opacity:0; visibility:hidden;
+    -webkit-transform:translate(-50%,-50%) scale(.95); transform:translate(-50%,-50%) scale(.95);
+    -webkit-transition:opacity 170ms ease, -webkit-transform 170ms ease, visibility 0s linear 170ms;
+    transition:opacity 170ms ease, transform 170ms ease, visibility 0s linear 170ms; }
+  .qrcard.on { opacity:1; visibility:visible;
+    -webkit-transform:translate(-50%,-50%) scale(1); transform:translate(-50%,-50%) scale(1);
+    -webkit-transition:opacity 170ms ease, -webkit-transform 170ms ease, visibility 0s;
+    transition:opacity 170ms ease, transform 170ms ease, visibility 0s; }
+  .qtitle { font-size:21px; color:#E9E9EF; font-weight:600; }
+  .qwrap { position:relative; width:272px; height:272px; margin-top:8px; flex:none; }
+  .qimg { width:272px; height:272px; border-radius:12px; background:#FFFFFF;
+    display:block; opacity:0; transition:opacity 180ms ease; }
+  .qimg.on { opacity:1; }
+  .qpending { position:absolute; left:0; top:0; width:272px; height:272px; border-radius:12px;
+    background:#151519; border:1px dashed #2E2E36; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; }
+  .qpending span { font-size:18px; color:#6E6E77; margin-top:16px; }
+  .qspin { width:36px; height:36px; border-radius:50%; border:3px solid #2A2A31;
+    border-top-color:#22C55E; -webkit-animation:qspin 900ms linear infinite;
+    animation:qspin 900ms linear infinite; }
+  @-webkit-keyframes qspin { to { -webkit-transform:rotate(360deg) } }
+  @keyframes qspin { to { transform:rotate(360deg) } }
+  .qcancel { margin-top:12px; height:64px; width:100%; border:0; border-radius:16px;
+    background:#1C1C21; color:#D6D6DE; font-size:26px; outline:none;
+    -webkit-tap-highlight-color:transparent; }
+  .qcancel:active { background:#1C1C21; }
+
+  /* ---------------------------------------------------------------- 浅色主题 */
+  :root { --fill-empty:#2C2C33; }
+  body.light { --fill-empty:#C9CFD7; background:#F3F4F6; }
+  body.light #stage { background:#F3F4F6; color:#14161A; }
+
+  body.light .name { color:#14161A; }
+  body.light .avatar { background-image:linear-gradient(135deg,#E4E7EC,#CDD2D9);
+    border-color:#D5DAE1; color:#4A4F57; }
+  body.light .ago { color:#7A7F87; }
+  body.light .ago.live { color:#16A34A; }
+  body.light .refresh path { stroke:#8A8F97; }
+
+  body.light .label { color:#5F646C; }
+  body.light .tag { color:#6B7078; border-color:#D3D8E0; }
+  body.light .cur, body.light .tokval .u, body.light .num .mu, body.light .num-sm .mu { color:#6E737B; }
+  body.light .num, body.light .num-sm, body.light .tokval .n { color:#101216; }
+  body.light .tokgrid .thead span { color:#8A8F97; }
+  body.light .tokgrid .tdata span { color:#5F646C; }
+  body.light .tokline { color:#5F646C; }
+
+  body.light .setsec, body.light .setrow, body.light .metarow { border-top-color:#DBE0E7; }
+  body.light .setttl { color:#62676F; }
+  body.light .setrow .t, body.light .metarow span:last-child { color:#1A1D22; }
+  body.light .setrow .d, body.light .metarow span:first-child { color:#6F747C; }
+
+  body.light .sw::after { background:#FFFFFF; }
+  body.light .sw.off { background:#CBD0D8; }
+  body.light .sw.off::after { background:#FFFFFF; }
+
+  body.light .tabbar { background:#FFFFFF; border-color:#D6DBE3; }
+  body.light .tabbar:active { background:#EEF0F3; }
+  body.light .tabtxt { color:#1A1D22; }
+  body.light .tabcnt { color:#6E737B; }
+  body.light .tabbar svg path { stroke:#8A8F97; }
+  body.light .track { background:#E1E5EA; }
+
+  body.light .eicon { background:#EDEFF2; border-color:#DFE3E9; }
+  body.light .eicon svg * { stroke:#8A8F97; }
+  body.light .etitle { color:#1A1D22; }
+  body.light .edesc { color:#6F747C; }
+
+  body.light .btn.danger { background:#FDECEA; box-shadow:inset 0 0 0 1px #F3C7C2; color:#C92C1E; }
+  body.light .bigavatar { background-image:linear-gradient(135deg,#E6E8EC,#D5D9DF);
+    border-color:#D8DCE3; color:#4A4F57; }
+  body.light .pname { color:#14161A; }
+  body.light .psub { color:#6F747C; }
+  body.light .back { background:#EDEFF2; border-color:#DDE1E8; }
+  body.light .back path { stroke:#6B7078; }
+  body.light .htitle { color:#1A1D22; }
+  body.light .rngarrow path { stroke:#8A8F97; }
+
+  body.light .scrim { background:rgba(0,0,0,.32); }
+
+  body.light .sheet { background:#FFFFFF; border-color:#D8DCE3; }
+  body.light .phead { border-bottom-color:#E3E7ED; }
+  body.light .ptitle { color:#6B7078; }
+  body.light .phint { color:#8E939B; }
+  body.light .close { color:#7A7F87; }
+  body.light .row { border-bottom-color:#E6E9EE; }
+  body.light .row:active { background:#F2F4F7; }
+  body.light .row .rn { color:#2A2E35; }
+  body.light .row.sel .rn, body.light .row.sel .av { color:#0F1115; }
+  body.light .row .sub { color:#7A7F87; }
+  body.light .unchk { border-color:#CFD5DE; }
+  body.light .badge { color:#A6771B; border-color:#EBD9AE; background:#FBF3DF; }
+  body.light .ah { color:#7A7F87; }
+  body.light .av { color:#6E737B; }
+
+  body.light .modal { background:#FFFFFF; border-color:#DDE1E8; }
+  body.light .mtag { color:#6F747C; }
+  body.light .mtitle { color:#14161A; }
+  body.light .mtext { color:#6F747C; }
+  body.light .mtext b { color:#C92C1E; }
+
+  body.light .toast { background:#FFFFFF; border-color:#DDE1E8; }
+  body.light .toast span { color:#3A3F47; }
+
+  body.light .qrcard { background:#FFFFFF; border-color:#D8DCE3; }
+  body.light .qtitle { color:#14161A; }
+  body.light .qpending { background:#F4F6F8; border-color:#D3D8E0; }
+  body.light .qpending span { color:#7A7F87; }
+  body.light .qspin { border-color:#E3E7ED; border-top-color:#22C55E; }
+  body.light .qcancel { background:#EEF0F3; color:#3A3F47; }
+
+</style>
+</head>
+<body>
+<div id="stage">
+
+  <!-- 登录 -->
+  <section id="v-login" class="view">
+    <div class="spacer"></div>
+    <div class="empty">
+      <div class="eicon">
+        <svg width="40" height="40" viewBox="0 0 24 24" fill="none">
+          <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" stroke="#8A8A94" stroke-width="1.8"/>
+          <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" stroke="#8A8A94" stroke-width="1.8"/>
+          <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" stroke="#8A8A94" stroke-width="1.8"/>
+          <path d="M14 14h2.5M20 14v2.5M14 18.2v2.3M17.4 20.5H20" stroke="#8A8A94"
+                stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="etitle">未登录</div>
+      <div class="edesc">登录后可查看账户余额<br>与今日消耗</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn green" style="align-self:center; margin:0 0 24px; width:330px" onclick="login()">扫码登录</button>
+  </section>
+
+  <!-- 首页 -->
+  <section id="v-home" class="view">
+    <div class="header">
+      <div class="hl" onclick="openProfile()">
+        <div class="avatar" id="avatar"><span class="avtxt" id="avatarTxt">D</span><img class="avimg" id="avatarImg" alt=""></div>
+        <div class="name" id="uname">DeepSeek</div>
+      </div>
+      <div class="hr" onclick="manualRefresh()">
+        <span class="ago" id="ago">—</span>
+        <svg class="refresh" id="refIcon" viewBox="0 0 24 24" fill="none">
+          <path d="M20 11a8 8 0 10-2.6 5.9" stroke="#A6A6AF" stroke-width="2" stroke-linecap="round"/>
+          <path d="M20 4.5V11h-6.4" stroke="#A6A6AF" stroke-width="2"
+                stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </div>
+    </div>
+
+    <div class="scroll" id="scroll">
+      <div class="cols">
+        <div class="cl">
+          <div class="label">可用余额<span class="rngbtn" onclick="openRangeSheet()"><i class="tag">账号</i><span class="rngarrow"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M6 9l6 6 6-6" stroke="#7C7C86" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></span></div>
+          <div class="amount"><span class="cur">¥</span><span class="num" id="balance">—</span></div>
+          <div class="blk2">
+            <div class="label" id="lblToken">今日 Tokens</div>
+            <div class="tokval"><span class="n" id="tokN">—</span><span class="u" id="tokU"></span></div>
+          </div>
+        </div>
+        <div class="cr">
+          <div class="label" id="lblCost">今日消耗</div>
+          <div class="amount end" style="margin-top:18px"><span class="cur">¥</span><span class="num-sm" id="cost">—</span></div>
+          <div class="blk2">
+            <div class="label">累计消费</div>
+            <div class="amount end" style="margin-top:4px"><span class="cur">¥</span><span class="num-sm" id="total">—</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="toksub" id="tokSub">
+        <div class="tokgrid" id="tokGrid">
+          <div class="trow thead"><span>输入</span><span>输出</span><span>调用 API</span></div>
+          <div class="trow tdata"><span id="inVal">—</span><span id="outVal">—</span><span id="reqVal">—</span></div>
+        </div>
+        <div class="tokline" id="tokLine" style="display:none">—</div>
+      </div>
+
+      <div class="setsec">
+        <div class="setttl">设置</div>
+        <div class="metarow"><span>数据来源</span><span>DeepSeek 开放平台</span></div>
+        <div class="metarow"><span>版本</span><span>1.2</span></div>
+        <div class="setrow">
+          <div><div class="t">屏幕常亮</div><div class="d">进入后不息屏</div></div>
+          <div class="sw" id="sw" onclick="toggleKeep()"></div>
+        </div>
+        <div class="setrow">
+          <div><div class="t">深色模式</div><div class="d">关闭为浅色界面</div></div>
+          <div class="sw" id="swDark" onclick="toggleDark()"></div>
+        </div>
+        <div class="setrow">
+          <div><div class="t">自动刷新</div><div class="d">每分钟更新一次</div></div>
+          <div class="sw" id="swAuto" onclick="toggleAutoRefresh()"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="tabbar" onclick="openSheet()">
+      <div class="l"><span class="tabtxt" id="tabName">全部 API</span></div>
+      <span class="tabcnt" id="tabCnt"></span>
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+        <path d="M6 9l6 6 6-6" stroke="#7C7C86" stroke-width="2.4"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </div>
+
+    <div class="progress">
+      <div class="track"><i class="fill" id="fill"></i></div>
+    </div>
+  </section>
+
+  <!-- 个人页 -->
+  <section id="v-profile" class="view">
+    <div class="header">
+      <div class="htitle">账号</div>
+    </div>
+    <div class="pblock">
+      <div class="bigavatar" id="pAvatar"><span class="avtxt" id="pAvatarTxt">D</span><img class="avimg" id="pAvatarImg" alt=""></div>
+      <div class="pname" id="pName">DeepSeek</div>
+      <div class="psub" id="pSub">DeepSeek 开放平台</div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn danger" style="margin-bottom:24px" onclick="askLogout()">退出登录</button>
+  </section>
+
+  <!-- 遮罩与浮层 -->
+  <div class="scrim" id="scrim" onclick="onScrim()"></div>
+
+  <div class="sheet" id="sheet">
+    <div class="sbody" id="sbody"></div>
+  </div>
+
+  <!-- 时间范围面板：和「切换 API」一模一样的 tab -->
+  <div class="sheet" id="rangeSheet">
+    <div class="sbody" id="rangeBody"></div>
+  </div>
+
+  <div class="modal" id="modal">
+    <div class="mtag" id="mTag"></div>
+    <div class="mtitle" id="mTitle"></div>
+    <div class="mtext" id="mText"></div>
+    <div class="btns">
+      <button class="btn danger" id="mOk"></button>
+      <button class="btn green" id="mCancel">取消</button>
+    </div>
+  </div>
+
+  <div class="qrcard" id="qrcard">
+    <div class="qtitle">微信扫码登录</div>
+    <div class="qwrap">
+      <img class="qimg" id="qimg" alt="登录二维码">
+      <div class="qpending" id="qpending">
+        <i class="qspin"></i>
+        <span>正在获取二维码…</span>
+      </div>
+    </div>
+    <button class="qcancel" onclick="cancelQr()">取消</button>
+  </div>
+
+  <div class="toast" id="toast"><span id="toastText"></span></div>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  var S = {
+    loggedIn: false,
+    keepOn: true,
+    autoRefresh: true,
+    selected: '',
+    data: null,
+    cacheAt: 0,
+    refreshing: false,
+    name: 'DeepSeek',
+    avatar: '',
+    phone: '',
+    email: '',
+    dark: true,
+    range: '今天'
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  // 时间范围在界面上的叫法：主页的「今日」要跟着选择走
+  var RANGES = ['今天', '昨天', '近 7 天', '近 30 天', '本月', '上月'];
+  var RANGE_LABEL = {
+    '今天': '今日', '昨天': '昨日', '近 7 天': '近7天',
+    '近 30 天': '近30天', '本月': '本月', '上月': '上月'
+  };
+  function rangeWord() { return RANGE_LABEL[S.range] || '今日'; }
+
+  // ---------------------------------------------------------------- 适配
+  var fitTries = 0;
+  function fit() {
+    var w = window.innerWidth || document.documentElement.clientWidth || 0;
+    var h = window.innerHeight || document.documentElement.clientHeight || 0;
+    // 首帧 WebView 还没布局完时宽高可能是 0，scale(0) 会直接白屏，这里重试
+    if (!w || !h) {
+      if (fitTries++ < 20) setTimeout(fit, 50);
+      return;
+    }
+    fitTries = 0;
+    var z = Math.min(w / 372, h / 430);
+    if (!(z > 0.1)) z = 0.1;
+    var st = $('stage');
+    st.style.transform = 'scale(' + z + ')';
+    st.style.left = Math.round((w - 372 * z) / 2) + 'px';
+    st.style.top = Math.round((h - 430 * z) / 2) + 'px';
+  }
+  window.addEventListener('resize', fit);
+
+  // ---------------------------------------------------------------- 格式
+  // 截断取位：只保留前 dec 位小数，后面直接丢掉（不四舍五入）
+  function cutNum(v, div, dec) {
+    var s = (v / div).toFixed(10);          // 先取足够长小数，规避浮点误差
+    if (!dec) return s.slice(0, s.indexOf('.'));
+    var dot = s.indexOf('.');
+    var d = s.slice(dot + 1, dot + 1 + dec);
+    while (d.length < dec) d += '0';
+    return s.slice(0, dot) + '.' + d;
+  }
+
+  function money(v) {
+    if (v === null || v === undefined || v < 0) return '—';
+    var s = cutNum(Number(v), 1, 2);        // 两位小数，直接截断不四舍五入
+    var p = s.split('.');
+    p[0] = p[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return p.join('.');
+  }
+
+  // 主页三个金额专用：>=1000 压缩成 K/M/B，统一保留两位小数并截断
+  // 低于 1000 沿用 money() 的原样显示
+  // 第一行（可用余额 / 今日消耗）：满 1000 就压缩，避免数字太长挤成两行
+  function moneySmall(v) {
+    if (v === null || v === undefined || v < 0) return '—';
+    if (v < 1000) return money(v);
+    var div, suf;
+    if (v >= 1000000000) { div = 1000000000; suf = 'B'; }
+    else if (v >= 1000000) { div = 1000000; suf = 'M'; }
+    else { div = 1000; suf = 'K'; }
+    return cutNum(v, div, 2) + suf;
+  }
+
+  // 累计消费：满 1 万才压缩
+  function moneyHome(v) {
+    if (v === null || v === undefined || v < 0) return '—';
+    if (v < 10000) return money(v);          // 不到 1 万按原样显示（1,234.56），满 1 万才压成 10.00K
+    var div, suf;
+    if (v >= 1000000000) { div = 1000000000; suf = 'B'; }
+    else if (v >= 1000000) { div = 1000000; suf = 'M'; }
+    else { div = 1000; suf = 'K'; }
+    return cutNum(v, div, 2) + suf;
+  }
+
+  // 把金额写进界面：末尾的 K/M/B 拆成小一号的单位（和 Tokens 的单位一个样式）
+  function setMoney(id, txt) {
+    var el = $(id);
+    var u = txt.charAt(txt.length - 1);
+    if (u === 'K' || u === 'M' || u === 'B') {
+      el.innerHTML = '';
+      el.appendChild(document.createTextNode(txt.slice(0, -1)));
+      var s = document.createElement('span');
+      s.className = 'mu';
+      s.textContent = u;
+      el.appendChild(s);
+    } else {
+      el.textContent = txt;
+    }
+  }
+
+  // 调用次数：满 1 万才压缩成 K（10.00K），不到 1 万直接显示整数；M/B 的门槛不变
+  function countHome(v) {
+    if (v === null || v === undefined || v < 0) return '—';
+    if (v < 10000) return String(Math.floor(v));
+    var div, suf;
+    if (v >= 1000000000) { div = 1000000000; suf = 'B'; }
+    else if (v >= 1000000) { div = 1000000; suf = 'M'; }
+    else { div = 1000; suf = 'K'; }
+    return cutNum(v, div, 2) + suf;
+  }
+
+  // Tokens：满 1 万才压缩成 K（10.00K），不到 1 万显示整数；满 100 万才用 M
+  function splitTok(v) {
+    if (v === null || v === undefined || v < 0) return { n: '—', u: '' };
+    if (v < 10000) return { n: String(Math.floor(v)), u: '' };
+    if (v < 1000000) return { n: cutNum(v, 1000, 2), u: 'K' };
+    return { n: cutNum(v, 1000000, 2), u: 'M' };
+  }
+
+  function bigTok(v) {
+    if (v === null || v === undefined || v < 0) return '—';
+    if (v < 10000) return String(Math.floor(v));
+    if (v < 1000000) return cutNum(v, 1000, 2) + 'K';
+    return cutNum(v, 1000000, 2) + 'M';
+  }
+
+  function ago(ts) {
+    if (!ts) return '—';
+    var d = Date.now() - ts;
+    if (d < 0) d = 0;
+    var s = Math.floor(d / 1000);
+    if (s < 60) return '刚刚';
+    var m = Math.floor(s / 60);
+    if (m < 60) return m + ' 分钟前';
+    var h = Math.floor(m / 60);
+    if (h < 24) return h + ' 小时前';
+    return Math.floor(h / 24) + ' 天前';
+  }
+
+  function two(n) { return n < 10 ? '0' + n : '' + n; }
+
+  function dateLabel(ms) {
+    if (!ms) return '';
+    var d = new Date(ms);
+    return two(d.getMonth() + 1) + '-' + two(d.getDate()) + ' · 创建';
+  }
+
+  // ---------------------------------------------------------------- 视图
+  function show(view) {
+    var ids = ['v-login', 'v-home', 'v-profile'];
+    for (var i = 0; i < ids.length; i++) {
+      $(ids[i]).className = 'view' + (ids[i] === view ? ' on' : '');
+    }
+    if (typeof syncOverlay === 'function') syncOverlay();
+  }
+
+  function selectedKey() {
+    if (!S.selected || !S.data || !S.data.keys) return null;
+    var ks = S.data.keys;
+    for (var i = 0; i < ks.length; i++) if (ks[i].id === S.selected) return ks[i];
+    return null;
+  }
+
+  // 返回 -1 表示数据缺失：宁可空着，也不能把缺失当成 0 显示成满格
+  // 进度条按当前展示的消耗口径走：全部 API 用账号当日总额，单 Key 用该 Key 消耗，
+  // 这样切换 API 时进度条会跟着数字一起动
+  function progressPct() {
+    if (!S.data) return -1;
+    var bal = S.data.balance;
+    var sel = selectedKey();
+    var cost = sel ? sel.cost : S.data.todayCost;
+    if (bal === null || bal === undefined || bal < 0) return -1;
+    if (cost === null || cost === undefined || cost < 0) return -1;
+    var base = bal + cost;
+    if (base <= 0) return 0;
+    var p = bal / base * 100;
+    if (p < 0) p = 0;
+    if (p > 100) p = 100;
+    return p;
+  }
+
+  function barColor(p) {
+    if (p < 20) return '#FF453A';
+    if (p < 50) return '#F5C542';
+    return '#22C55E';
+  }
+
+  // 进度条：首次从 0 慢慢走到目标值，之后余额变了就在原位前后移动，不生硬跳变
+  var barShown = null;
+  function paintBar(p) {
+    var el = $('fill');
+    if (!el) return;
+    if (p < 0) {
+      el.style.background = 'var(--fill-empty)';
+      el.style.width = '0%';
+      barShown = null;
+      return;
+    }
+    el.style.background = barColor(p);
+    if (barShown === null) {
+      // 先压到 0，隔两帧再放开；否则首帧直接就是目标值，看不到过程
+      el.style.width = '0%';
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () {
+          el.style.width = p.toFixed(1) + '%';
+        });
+      });
+      barShown = p;
+      return;
+    }
+    if (Math.abs(p - barShown) >= 0.05) {
+      el.style.width = p.toFixed(1) + '%';
+      barShown = p;
+    }
+  }
+
+  // 头像：图片直接显示，加载中透明时露出底层首字母；失败也保留首字母，不做"先字后图"的硬切
+  var avFail = {};
+  function applyAvatar(img, txt, url, name) {
+    var ch = (name || 'D').charAt(0).toUpperCase();
+    txt.textContent = ch;
+    if (!url || avFail[url]) {
+      img.className = 'avimg';
+      if (!url) img.removeAttribute('src');
+      return;
+    }
+    if (img.getAttribute('src') !== url) {
+      img.onload = function () { img.className = 'avimg on'; };
+      img.onerror = function () { avFail[url] = 1; img.className = 'avimg'; };
+      img.src = url;
+    }
+    img.className = 'avimg on';
+  }
+
+  function render() {
+    // 主题跟状态走，登录页/首页都要生效
+    document.body.className = S.dark === false ? 'light' : '';
+    if (!S.loggedIn) { show('v-login'); return; }
+    show('v-home');
+
+    // 主页「今日 Token / 今日消耗」跟随所选时间范围
+    var rw = rangeWord();
+    $('lblToken').textContent = rw + ' Tokens';
+    $('lblCost').textContent = rw + '消耗';
+
+    $('uname').textContent = S.name;
+    applyAvatar($('avatarImg'), $('avatarTxt'), S.avatar, S.name);
+    $('pName').textContent = S.name;
+    $('pSub').textContent = S.phone ? S.phone : (S.email ? S.email : 'DeepSeek 开放平台');
+    applyAvatar($('pAvatarImg'), $('pAvatarTxt'), S.avatar, S.name);
+
+    $('sw').className = 'sw' + (S.keepOn ? '' : ' off');
+    var swd = $('swDark');
+    if (swd) swd.className = 'sw' + (S.dark === false ? ' off' : '');
+    var swa = $('swAuto');
+    if (swa) swa.className = 'sw' + (S.autoRefresh === false ? ' off' : '');
+
+    var d = S.data;
+    var sel = selectedKey();
+
+    if (!d) {
+      $('balance').textContent = '—';
+      $('total').textContent = '—';
+      $('cost').textContent = '—';
+      $('tokN').textContent = '—';
+      $('tokU').textContent = '';
+      $('tokGrid').style.display = 'none';
+      $('tokLine').style.display = 'block';
+      $('tokLine').textContent = '—';
+      $('ago').textContent = '—';
+      paintBar(-1);
+      $('tabName').textContent = '全部 API';
+      $('tabCnt').textContent = '';
+      return;
+    }
+
+    setMoney('balance', moneySmall(d.balance));
+    setMoney('total', moneyHome(d.totalCost));
+
+    var cost = sel ? sel.cost : d.todayCost;
+    setMoney('cost', moneySmall(cost));
+
+    var tk = splitTok(sel ? sel.tokens : d.tokens);
+    $('tokN').textContent = tk.n;
+    $('tokU').textContent = tk.u;
+
+    if (sel) {
+      // 单 Key 也用「输入 / 输出 / 调用 API」三列，口径和全部 API 一致
+      $('tokGrid').style.display = 'flex';
+      $('tokLine').style.display = 'none';
+      $('inVal').textContent = bigTok(sel.inTok);
+      $('outVal').textContent = bigTok(sel.outTok);
+      $('reqVal').textContent = (sel.requests !== undefined && sel.requests !== null && sel.requests >= 0)
+        ? countHome(sel.requests) + ' 次'
+        : '—';
+    } else if (d.tokens >= 0) {
+      $('tokGrid').style.display = 'flex';
+      $('tokLine').style.display = 'none';
+      $('inVal').textContent = bigTok(d.inTok);
+      $('outVal').textContent = bigTok(d.outTok);
+      $('reqVal').textContent = countHome(d.requests || 0) + ' 次';
+    } else {
+      $('tokGrid').style.display = 'none';
+      $('tokLine').style.display = 'block';
+      $('tokLine').textContent = '—';
+    }
+
+    // 选项卡
+    if (sel) {
+      $('tabName').textContent = sel.name;
+      $('tabCnt').textContent = '单 Key';
+    } else {
+      $('tabName').textContent = '全部 API';
+      var n = d.keys ? d.keys.length : 0;
+      $('tabCnt').textContent = n + ' 个';
+    }
+
+    // 进度条按当前展示口径（全部=当日总额，单 Key=该 Key 消耗）；数据缺失时不画，避免误判成满格
+    paintBar(progressPct());
+
+    $('ago').textContent = S.refreshing ? '正在刷新' : ago(d.fetchedAt || S.cacheAt);
+    $('ago').className = 'ago' + (S.refreshing ? ' live' : '');
+    $('refIcon').setAttribute('class', 'refresh' + (S.refreshing ? ' spin' : ''));
+
+    if ($('sheet').className === 'sheet on') buildSheet();
+  }
+
+  // ---------------------------------------------------------------- 面板
+  function buildSheet() {
+    var body = $('sbody');
+    var d = S.data;
+    var keep = body.scrollTop;   // 刷新重建时不要把滚动位置弹回顶部
+    body.innerHTML = '';
+    if (!d || !d.keys) return;
+
+    body.appendChild(makeRow({
+      id: '', name: '全部 API', dsh: false, cost: d.todayCost,
+      sub: '所有 Key 汇总', badge: ''
+    }, !S.selected));
+
+    for (var i = 0; i < d.keys.length; i++) {
+      var k = d.keys[i];
+      body.appendChild(makeRow({
+        id: k.id, name: k.name, dsh: k.dsh, cost: k.cost,
+        sid: k.sid || '', createdAt: k.createdAt,
+        sub: dateLabel(k.createdAt),
+        badge: k.dsh ? '置顶' : ''
+      }, S.selected === k.id));
+    }
+    body.scrollTop = keep;
+  }
+
+  // 时间范围面板：和「切换 API」同一套行样式，只是内容是时间选项
+  function buildRangeSheet() {
+    var body = $('rangeBody');
+    if (!S.range) S.range = '今天';   // 每次进入默认「今天」
+    body.innerHTML = '';
+    for (var i = 0; i < RANGES.length; i++) {
+      var name = RANGES[i];
+      var active = (name === S.range);
+      var row = document.createElement('div');
+      row.className = 'row rangerow' + (active ? ' sel' : '');
+
+      if (active) {
+        var ck = document.createElement('span');
+        ck.className = 'chk';
+        ck.innerHTML = '<svg viewBox="0 0 24 24" fill="none">'
+          + '<circle cx="12" cy="12" r="10" stroke="#22C55E" stroke-width="2.2"/>'
+          + '<path d="M7.5 12.3l3 3 6-6.4" stroke="#22C55E" stroke-width="2.4" '
+          + 'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        row.appendChild(ck);
+      } else {
+        var dot = document.createElement('span');
+        dot.className = 'unchk';
+        row.appendChild(dot);
+      }
+
+      var rl = document.createElement('div');
+      rl.className = 'rl';
+      var top = document.createElement('div');
+      top.className = 'rtop';
+      var nm = document.createElement('span');
+      nm.className = 'rn';
+      nm.textContent = name;
+      top.appendChild(nm);
+      rl.appendChild(top);
+      row.appendChild(rl);
+
+      (function (n) {
+        row.addEventListener('click', function () {
+          if (S.range === n) { closeRangeSheet(); return; }
+          S.range = n;
+          try { Native.vibrate(); } catch (e) {}
+          buildRangeSheet();
+          closeRangeSheet();
+          // 立即把主页文字切成新范围，并让原生按该范围真实重新取数
+          render();
+          try { Native.setRange(n); } catch (e) {}
+        }, false);
+      })(name);
+
+      body.appendChild(row);
+    }
+  }
+
+  function makeRow(k, active) {
+    var row = document.createElement('div');
+    row.className = 'row' + (active ? ' sel' : '');
+
+    // 勾选圈作为整行级元素，靠 row 的 align-items:center 实现垂直居中
+    if (active) {
+      var ck = document.createElement('span');
+      ck.className = 'chk';
+      ck.innerHTML = '<svg viewBox="0 0 24 24" fill="none">'
+        + '<circle cx="12" cy="12" r="10" stroke="#22C55E" stroke-width="2.2"/>'
+        + '<path d="M7.5 12.3l3 3 6-6.4" stroke="#22C55E" stroke-width="2.4" '
+        + 'stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      row.appendChild(ck);
+    } else {
+      var dot = document.createElement('span');
+      dot.className = 'unchk';
+      row.appendChild(dot);
+    }
+
+    var rl = document.createElement('div');
+    rl.className = 'rl';
+
+    var top = document.createElement('div');
+    top.className = 'rtop';
+
+    var nm = document.createElement('span');
+    nm.className = 'rn';
+    nm.textContent = k.name;
+    top.appendChild(nm);
+
+    if (k.badge) {
+      var b = document.createElement('em');
+      b.className = 'badge';
+      b.textContent = k.badge;
+      top.appendChild(b);
+    }
+    rl.appendChild(top);
+
+    var sub = document.createElement('div');
+    sub.className = 'sub';
+    sub.textContent = k.sub;
+    rl.appendChild(sub);
+    row.appendChild(rl);
+
+    var amt = document.createElement('div');
+    amt.className = 'amt';
+    amt.innerHTML = '<span class="ah">' + rangeWord() + '</span>';
+    var av = document.createElement('span');
+    av.className = 'av';
+    av.textContent = (k.cost === null || k.cost === undefined || k.cost < 0)
+      ? '—' : ('¥' + money(k.cost));
+    amt.appendChild(av);
+    row.appendChild(amt);
+
+    bindRow(row, k);
+    return row;
+  }
+
+  function bindRow(row, k) {
+    var timer = null, longFired = false, moved = false;
+
+    row.addEventListener('touchstart', function () {
+      longFired = false; moved = false;
+      timer = setTimeout(function () {
+        timer = null; longFired = true;
+        onLongPress(k);
+      }, 650);
+    }, false);
+
+    row.addEventListener('touchmove', function () {
+      moved = true;
+      if (timer) { clearTimeout(timer); timer = null; }
+    }, false);
+
+    row.addEventListener('touchend', function () {
+      if (timer) { clearTimeout(timer); timer = null; }
+    }, false);
+
+    row.addEventListener('click', function () {
+      if (longFired) return;
+      if (k.id === '') { chooseKey(''); return; }
+      chooseKey(k.id);
+    }, false);
+  }
+
+  var pendingDelete = '';
+
+  function onLongPress(k) {
+    if (k.id === '') return;
+    if (k.dsh) { toast('DSH Key 不可删除'); return; }
+    try { Native.vibrate(); } catch (e) {}
+    showModal(k.name, '删除这个 API ？', '删除后将无法用它调用接口', '删除', function () {
+      setTimeout(function () {
+        showModal('', '确认删除 ？',
+          '「' + escapeHtml(k.name) + '」将从开放平台永久删除，<b>使用该 Key 的程序会立即失效</b>。',
+          '确认删除', function () {
+            closeModal();
+            closeSheet();
+            pendingDelete = k.id;
+            Native.deleteKey(k.id, k.name, k.createdAt, k.sid || '');
+          });
+      }, 140);
+    });
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  // ---------------------------------------------------------------- 弹窗
+  var modalOk = null;
+
+  function showModal(tag, title, text, okText, onOk) {
+    $('mTag').textContent = tag || '';
+    $('mTag').style.display = tag ? 'block' : 'none';
+    $('mTitle').textContent = title;
+    $('mText').innerHTML = text;
+    $('mOk').textContent = okText;
+    modalOk = onOk;
+    $('scrim').className = 'scrim on over-sheet';
+    $('modal').className = 'modal on';
+    $('v-home').classList.add('bar-hidden');
+    syncOverlay();
+  }
+
+  // 有浮层时告诉原生，返回键先关浮层而不是退出 App
+  function overlayOpen() {
+    return $('modal').className === 'modal on'
+        || $('sheet').className === 'sheet on'
+        || $('rangeSheet').className === 'sheet on'
+        || $('qrcard').className === 'qrcard on'
+        || $('v-profile').className === 'view on';
+  }
+
+  function syncOverlay() {
+    try { Native.setOverlay(overlayOpen()); } catch (e) {}
+  }
+
+  var qrWaitTimer = null;
+
+  /** 点了扫码登录立刻给反馈，别让用户盯着一个没反应的按钮 */
+  function showQrPending() {
+    $('qrcard').className = 'qrcard on';
+    $('qimg').className = 'qimg';
+    $('qimg').removeAttribute('src');
+    $('qpending').innerHTML = '<i class="qspin"></i><span>正在获取二维码…</span>';
+    $('qpending').style.display = 'flex';
+    syncOverlay();
+    try { Native.setBrightness(true); } catch (e) {}
+    if (qrWaitTimer) clearTimeout(qrWaitTimer);
+    qrWaitTimer = setTimeout(function () {
+      qrWaitTimer = null;
+      if ($('qpending').style.display !== 'none') {
+        $('qpending').innerHTML = '<span>获取超时，取消后重试</span>';
+      }
+    }, 30000);
+  }
+
+  function hideQr() {
+    if (qrWaitTimer) { clearTimeout(qrWaitTimer); qrWaitTimer = null; }
+    $('qrcard').className = 'qrcard';
+    $('qimg').className = 'qimg';
+    $('qimg').removeAttribute('src');
+    $('qpending').style.display = 'none';
+    syncOverlay();
+    try { Native.setBrightness(false); } catch (e) {}
+  }
+
+  window.cancelQr = function () {
+    hideQr();
+    try { Native.cancelLogin(); } catch (e) {}
+  };
+
+  window.onScrim = function () {
+    if ($('modal').className === 'modal on') { closeModal(); return; }
+    if ($('rangeSheet').className === 'sheet on') { closeRangeSheet(); return; }
+    if ($('sheet').className === 'sheet on') { closeSheet(); }
+  };
+
+  window.Back = {
+    close: function () {
+      if ($('modal').className === 'modal on') { closeModal(); return; }
+      if ($('qrcard').className === 'qrcard on') { cancelQr(); return; }
+      if ($('rangeSheet').className === 'sheet on') { closeRangeSheet(); return; }
+      if ($('sheet').className === 'sheet on') { closeSheet(); return; }
+      if ($('v-profile').className === 'view on') { closeProfile(); }
+    }
+  };
+
+  // ---------------------------------------------------------------- 左滑返回
+  // 从屏幕最左边缘往右滑 = 返回；主页 / 登录页则退回桌面
+  var swipe = null;
+  function swipeBack() {
+    if ($('modal').className === 'modal on') { closeModal(); return; }
+    if ($('qrcard').className === 'qrcard on') { cancelQr(); return; }
+    if ($('rangeSheet').className === 'sheet on') { closeRangeSheet(); return; }
+    if ($('sheet').className === 'sheet on') { closeSheet(); return; }
+    if ($('v-profile').className === 'view on') { closeProfile(); return; }
+    try { Native.goHome(); } catch (e) {}
+  }
+  document.addEventListener('touchstart', function (e) {
+    var t = e.touches[0];
+    swipe = (t.clientX <= 30) ? { x: t.clientX, y: t.clientY, armed: false } : null;
+  }, { passive: true });
+  document.addEventListener('touchmove', function (e) {
+    if (!swipe) return;
+    var t = e.touches[0];
+    var dx = t.clientX - swipe.x;
+    var dy = t.clientY - swipe.y;
+    if (!swipe.armed && dx > 46 && dx > Math.abs(dy) * 1.2) swipe.armed = true;
+  }, { passive: true });
+  document.addEventListener('touchend', function (e) {
+    if (!swipe) return;
+    var fired = swipe.armed;
+    swipe = null;
+    if (fired) {
+      swipeBack();
+    }
+  }, { passive: true });
+  document.addEventListener('touchcancel', function (e) { swipe = null; }, { passive: true });
+
+  window.showModal = showModal;
+
+  function closeModal() {
+    modalOk = null;
+    $('modal').className = 'modal';
+    $('v-home').classList.remove('bar-hidden');
+    if ($('sheet').className !== 'sheet on') $('scrim').className = 'scrim';
+    else $('scrim').className = 'scrim on';   // 面板还开着：恢复面板自己的遮罩层级
+    syncOverlay();
+  }
+
+  // ---------------------------------------------------------------- 交互
+  window.login = function () {
+    showQrPending();
+    Native.login();
+  };
+
+  // 原生来不及回调时（例如正有一次刷新在跑），指示器不会一直转
+  var refreshTimer = null;
+  function stopRefreshTimer() {
+    if (refreshTimer) { clearTimeout(refreshTimer); refreshTimer = null; }
+  }
+
+  window.manualRefresh = function () {
+    if (S.refreshing) return;
+    S.refreshing = true; render();
+    Native.refresh();
+    stopRefreshTimer();
+    refreshTimer = setTimeout(function () {
+      refreshTimer = null;
+      if (S.refreshing) {
+        S.refreshing = false;
+        render();
+        toast('刷新超时，请稍后重试');
+      }
+    }, 20000);
+  };
+  window.toggleDark = function () {
+    try { Native.vibrate(); } catch (e) {}
+    S.dark = (S.dark === false);
+    render();
+    try { Native.setDark(S.dark); } catch (e) {}
+  };
+  window.toggleKeep = function () {
+    try { Native.vibrate(); } catch (e) {}
+    S.keepOn = !S.keepOn;
+    render();
+    Native.setKeepOn(S.keepOn);
+  };
+  window.toggleAutoRefresh = function () {
+    try { Native.vibrate(); } catch (e) {}
+    S.autoRefresh = !S.autoRefresh;
+    render();
+    Native.setAutoRefresh(S.autoRefresh);
+  };
+  window.openProfile = function () { show('v-profile'); };
+  window.closeProfile = function () { render(); };
+
+  window.openSheet = function () {
+    if (!S.data) { toast('暂无数据'); return; }
+    buildSheet();
+    $('sbody').scrollTop = 0;   // 每次打开都从「全部 API」开始，别沿用上次的滚动位置
+    $('sheet').className = 'sheet on';
+    $('scrim').className = 'scrim on';
+    syncOverlay();
+  };
+  window.closeSheet = function () {
+    $('sheet').className = 'sheet';
+    if ($('modal').className !== 'modal on') $('scrim').className = 'scrim';
+    syncOverlay();
+  };
+
+  window.openRangeSheet = function () {
+    if ($('sheet').className === 'sheet on') closeSheet();
+    buildRangeSheet();
+    $('rangeBody').scrollTop = 0;
+    $('rangeSheet').className = 'sheet on';
+    $('scrim').className = 'scrim on';
+    syncOverlay();
+  };
+  window.closeRangeSheet = function () {
+    $('rangeSheet').className = 'sheet';
+    if ($('modal').className !== 'modal on') $('scrim').className = 'scrim';
+    syncOverlay();
+  };
+
+  function chooseKey(id) {
+    try { Native.vibrate(); } catch (e) {}
+    S.selected = id;
+    Native.selectKey(id);
+    closeSheet();
+    render();
+  }
+
+  window.askLogout = function () {
+    showModal('', '退出登录 ？', '将清除本机保存的登录凭证，<br>需要重新扫码才能查看余额。',
+      '退出', function () {
+        closeModal();
+        Native.logout();
+      });
+  };
+
+  var toastTimer = null;
+  function toast(msg) {
+    $('toastText').textContent = msg;
+    $('toast').className = 'toast on';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { $('toast').className = 'toast'; }, 2600);
+  }
+
+  // ---------------------------------------------------------------- 原生回调
+  window.App = {
+    onState: function () {
+      var s = JSON.parse(Native.getState());
+      apply(s);
+    },
+    onData: function (json) {
+      S.data = json;
+      S.cacheAt = json.fetchedAt || Date.now();
+      S.refreshing = false;
+      stopRefreshTimer();
+      render();
+      if (json && json.partial) toast('部分数据未获取');
+    },
+    /** 回到前台时重播一次：从 0 走到当前剩余比例 */
+    replayBar: function () {
+      barShown = null;
+      render();
+    },
+    onRefreshing: function () {
+      S.refreshing = true;
+      render();
+    },
+    /** 从电脑版登录页抓到的二维码，直接铺在主页上 */
+    onQr: function (url) {
+      if (!url) return;
+      if (qrWaitTimer) { clearTimeout(qrWaitTimer); qrWaitTimer = null; }
+      if ($('qimg').getAttribute('src') !== url) $('qimg').setAttribute('src', url);
+      $('qimg').className = 'qimg on';
+      $('qpending').style.display = 'none';
+      $('qrcard').className = 'qrcard on';
+      syncOverlay();
+    },
+    hideQr: hideQr,
+    onLoginTimeout: function () {
+      hideQr();
+      toast('登录超时，请重试');
+    },
+    onError: function (code) {
+      S.refreshing = false;
+      stopRefreshTimer();
+      if (code === 'auth') {
+        // 原生侧已清掉 token 与 cookie，这里只重置界面状态
+        S.loggedIn = false; S.data = null; S.selected = '';
+        render();
+        toast('登录已过期，请重新登录');
+        return;
+      }
+      render();
+      if (code === 'offline') toast('没有网络');
+      else if (code === 'waf') toast('请求被拦截，稍后再试');
+      else toast('数据异常，请稍后重试');
+    },
+    onLoggedIn: function () {
+      hideQr();
+      S.loggedIn = true;
+      S.selected = '';
+      render();
+    },
+    onLoggedOut: function () {
+      S.loggedIn = false; S.data = null; S.selected = '';
+      closeModal();
+      render();
+    },
+    onDeleted: function () {
+      toast('已删除');
+      // 先从列表里摘掉，避免刷新回来之前还闪一下已删除的 Key
+      if (pendingDelete && S.data && S.data.keys) {
+        var left = [];
+        for (var i = 0; i < S.data.keys.length; i++) {
+          if (S.data.keys[i].id !== pendingDelete) left.push(S.data.keys[i]);
+        }
+        S.data.keys = left;
+      }
+      pendingDelete = '';
+      S.selected = '';
+      try { Native.clearSelection(); } catch (e) {}
+      render();
+    },
+    onDeleteFailed: function () {
+      pendingDelete = '';
+      toast('删除失败，请重试');
+    },
+    onDeleting: function () {
+      toast('正在删除…');
+    }
+  };
+
+  // ---------------------------------------------------------------- 启动
+  function apply(s) {
+    S.loggedIn = !!s.loggedIn;
+    S.keepOn = s.keepOn !== false;
+    S.dark = s.dark !== false;
+    S.autoRefresh = s.autoRefresh !== false;
+    S.selected = s.selected || '';
+    S.cacheAt = s.cacheAt || 0;
+    if (s.range) S.range = s.range;
+    // 这几个字段每次都以原生为准（退出登录/换账号时会被清空，不能沿用上一个账号的值）
+    S.name = s.userName || 'DeepSeek';
+    S.avatar = s.userAvatar || '';
+    S.phone = s.userPhone || '';
+    S.email = s.userEmail || '';
+    // 缓存数据的范围若和当前选择不一致（断电/强杀导致没取完），丢掉重新取
+    if (s.data && (!s.data.range || s.data.range === S.range)) S.data = s.data;
+    else { S.data = null; S.cacheAt = 0; }
+    render();
+  }
+
+  function boot() {
+    fit();
+    try {
+      if (window.Native) apply(JSON.parse(Native.getState()));
+      else render();
+    } catch (e) {
+      render();
+    }
+    if (S.loggedIn && !S.data) {
+      try { Native.refresh(); } catch (e) {}
+    }
+    setTimeout(fit, 120);   // 首帧布局完成后校正一次，避免 scale 算错
+    setInterval(function () {
+      if (S.loggedIn && !S.refreshing) {
+        $('ago').textContent = ago((S.data && S.data.fetchedAt) || S.cacheAt);
+      }
+    }, 30000);
+  }
+
+  $('mOk').onclick = function () { if (modalOk) modalOk(); };
+  $('mCancel').onclick = closeModal;
+
+  if (document.readyState === 'complete') boot();
+  else window.addEventListener('load', boot);
+})();
+</script>
+</body>
+</html>

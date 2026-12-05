@@ -1,0 +1,21 @@
+# 签名私钥（绝不能公开）
+keystore.jks
+
+# 构建产物
+build/
+*.apk
+*.idsig
+
+# 交接文档（含内部敏感信息）
+HANDOFF.md
+
+# 系统/编辑器
+.DS_Store
+Thumbs.db
+.idea/
+*.iml
+.vscode/
+
+# 临时调试文件与设计草稿
+.tmp/
+icon_candidates/
