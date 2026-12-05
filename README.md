@@ -1,4 +1,4 @@
-# DeepSeek 余额 · 手表端
+# D鱼额 · 手表端
 
 在智能手表上查看 **DeepSeek 开放平台**账户余额、消耗与 Token 用量的小工具。
 
@@ -93,14 +93,14 @@
 ## 安装
 
 ```bash
-adb install -r DeepSeekBalance-v1.2.apk
+adb install -r D鱼额-v1.2.apk
 ```
 
 装过同名但签名不同的包时，先 `adb uninstall com.dswatch.balance`。
 
 ## 首次使用
 
-1. 打开「DeepSeek 余额」
+1. 打开「D鱼额」
 2. 点「扫码登录」，手表上直接弹出二维码
 3. 手机微信扫码 → 手机确认
 4. 抓到凭证后自动回首页并拉数据
@@ -119,7 +119,7 @@ export JAVA_HOME=/path/to/jdk17
 KEYSTORE_PASS=你的签名密码 ./build.sh
 ```
 
-`build.sh` 走纯命令行链路：`aapt2 → javac → d8 → zipalign → apksigner`，产物为 `DeepSeekBalance-v1.2.apk`。
+`build.sh` 走纯命令行链路：`aapt2 → javac → d8 → zipalign → apksigner`，产物为 `D鱼额-v1.2.apk`。
 
 - `keystore.jks` 不入库；缺失时脚本会现场生成一个（密码取自 `KEYSTORE_PASS`）
 - 改版本号：`VERSION=1.3 ./build.sh`，同时改 `AndroidManifest.xml` 里的 `versionName` / `versionCode`

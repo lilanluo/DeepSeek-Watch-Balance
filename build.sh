@@ -110,7 +110,7 @@ if [ ! -f "$KS" ]; then
     -dname "CN=DSWatch, OU=Dev, O=DS, L=CN, S=CN, C=CN" >/dev/null 2>&1
 fi
 
-APK=$ROOT/DeepSeekBalance-v$VERSION.apk
+APK=$ROOT/D鱼额-v$VERSION.apk
 "$APKSIGNER" sign \
   --ks "$KS" --ks-key-alias dswatch \
   --ks-pass pass:"$KS_PASS" --key-pass pass:"$KEY_PASS" \
